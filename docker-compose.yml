@@ -1,0 +1,137 @@
+name: agri-etl
+
+x-airflow-env: &airflow-env
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@metadb:5432/${POSTGRES_DB}
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+  AIRFLOW_UID: ${AIRFLOW_UID:-1000}
+  # pipeline config (see .env.example)
+  AGRI_ETL_ROOT: /opt/airflow/data
+  # Neon DSN (preferred by config.database_dsn); local WAREHOUSE_* is the fallback.
+  DATABASE_URL: ${DATABASE_URL:-}
+  DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
+  WAREHOUSE_HOST: warehouse
+  WAREHOUSE_USER: ${WAREHOUSE_USER:-agri}
+  WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:-agri}
+  WAREHOUSE_DB: ${WAREHOUSE_DB:-agri}
+  SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+  METRICS_STATSD_HOST: telegraf
+
+services:
+  metadb: # Airflow's own metadata DB
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    volumes:
+      - metadb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-airflow}"]
+      interval: 5s
+      retries: 10
+
+  warehouse: # analytics DB the pipeline loads into
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${WAREHOUSE_USER:-agri}
+      POSTGRES_PASSWORD: ${WAREHOUSE_PASSWORD:-agri}
+      POSTGRES_DB: ${WAREHOUSE_DB:-agri}
+    ports:
+      - "5433:5432" # host access: psql -h localhost -p 5433
+    volumes:
+      - warehouse_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${WAREHOUSE_USER:-agri}"]
+      interval: 5s
+      retries: 10
+
+  airflow-init:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    user: "0:0"
+    depends_on:
+      metadb:
+        condition: service_healthy
+    environment:
+      <<: *airflow-env
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        mkdir -p /opt/airflow/data/raw /opt/airflow/data/clean /opt/airflow/data/logs
+        airflow db migrate
+        airflow users create -u admin -p admin -r Admin -e admin@example.com -f Admin -l User || true
+        chown -R 50000:0 /opt/airflow/data/raw /opt/airflow/data/clean /opt/airflow/data/logs
+    volumes: &airflow-vols
+      - ./raw:/opt/airflow/data/raw
+      - ./clean:/opt/airflow/data/clean
+      - ./logs:/opt/airflow/data/logs
+      - ./dq.yml:/opt/airflow/data/dq.yml:ro
+
+  airflow-webserver:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-env
+    ports:
+      - "8080:8080"
+    command: webserver
+    volumes: *airflow-vols
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  airflow-scheduler:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    restart: always
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment: *airflow-env
+    command: scheduler
+    volumes: *airflow-vols
+
+  telegraf: # statsd listener -> Prometheus exposition
+    image: telegraf:1.32-alpine
+    volumes:
+      - ./observability/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    ports:
+      - "9125:9125" # Prometheus scrape target
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./observability/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./observability/grafana-dashboards:/etc/grafana/provisioning/dashboards-json:ro
+    ports:
+      - "3000:3000"
+
+volumes:
+  metadb_data:
+  warehouse_data:
+  prometheus_data:
+  grafana_data:
