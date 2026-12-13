@@ -1,0 +1,36 @@
+# Data-quality gates for clean/normalized__<partition>.json
+# Edit freely — the gates read this file at run time.
+defaults:
+  required_columns: [chapter, metric_name, value, unit, time_period, county,
+                     commodity, source_citation, source_url, scraped_at, extra]
+  not_null: [chapter, metric_name, scraped_at]
+  min_rows: 0
+  min_rows_vs_last_run: 0.0   # e.g. 0.10 = fail if rows drop >10% vs last run
+
+partitions:
+  agristatistics:
+    min_rows: 500
+    min_rows_vs_last_run: 0.10
+  priorities:
+    min_rows: 250
+    min_rows_vs_last_run: 0.10
+  crops:
+    min_rows: 80
+    min_rows_vs_last_run: 0.10
+  macro:
+    min_rows: 40
+    min_rows_vs_last_run: 0.10
+  trade:
+    min_rows: 40
+    min_rows_vs_last_run: 0.10
+  livestock:
+    min_rows: 40
+    min_rows_vs_last_run: 0.10
+  counties:
+    min_rows: 25
+    min_rows_vs_last_run: 0.10
+  employment:
+    min_rows: 30
+    min_rows_vs_last_run: 0.10
+  sources:
+    min_rows: 5
