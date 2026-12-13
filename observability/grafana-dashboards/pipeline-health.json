@@ -1,0 +1,48 @@
+{
+  "title": "Agri ETL — Pipeline Health",
+  "uid": "agri-etl-health",
+  "tags": ["agri", "etl"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Runs started",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(agri_etl_runs_started)" }]
+    },
+    {
+      "type": "stat",
+      "title": "Runs failed",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "targets": [{ "expr": "sum(agri_etl_runs_completed{result=\"failed\"})" }]
+    },
+    {
+      "type": "stat",
+      "title": "Rows loaded (last)",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "targets": [{ "expr": "agri_etl_warehouse_rows_loaded" }]
+    },
+    {
+      "type": "stat",
+      "title": "DQ failures",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "targets": [{ "expr": "agri_etl_dq_failures_total" }]
+    },
+    {
+      "type": "barchart",
+      "title": "Rows per partition",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [{ "expr": "sum by (partition) (agri_etl_dq_rows)" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Phase duration (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [{ "expr": "agri_etl_task_duration_seconds_millisecond / 1000" }]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

@@ -1,0 +1,28 @@
+# pipeline run artifacts (audit trail is reproducible; don't track bulk data)
+raw/
+clean/
+logs/
+
+# environment / secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ide
+.idea/
+.vscode/
+
+# os
+.DS_Store
+.neon
+node_modules/
