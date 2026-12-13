@@ -1,6 +1,6 @@
 # Kenya Agri Atlas Data Pipeline
 
-A Python ETL pipeline that extracts agricultural data from the Kenya Agri Atlas, normalizes it into one record schema, checks it, and loads it into Postgres. Airflow can orchestrate the phases. Neon is the default warehouse when its connection string is present. The local Compose warehouse remains the fallback.
+A Python ETL pipeline that extracts agricultural data from the [Kenya Agri Atlas](https://saficagriatlas.strathmore.edu), normalizes it into one record schema, checks it, and loads it into Postgres. Airflow can orchestrate the phases. Neon is the default warehouse when its connection string is present. The local Compose warehouse remains the fallback.
 
 All documentation for this project lives in this README. The map below follows the Divio four-part model: tutorial, how-to, reference, and explanation.
 
