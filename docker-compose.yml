@@ -64,7 +64,7 @@ services:
         mkdir -p /opt/airflow/data/raw /opt/airflow/data/clean /opt/airflow/data/logs
         airflow db migrate
         airflow users create -u admin -p admin -r Admin -e admin@example.com -f Admin -l User || true
-        chown -R 50000:0 /opt/airflow/data/raw /opt/airflow/data/clean /opt/airflow/data/logs
+        chown -R ${AIRFLOW_UID:-1000}:0 /opt/airflow/data/raw /opt/airflow/data/clean /opt/airflow/data/logs
     volumes: &airflow-vols
       - ./raw:/opt/airflow/data/raw
       - ./clean:/opt/airflow/data/clean
@@ -83,6 +83,7 @@ services:
     ports:
       - "8080:8080"
     command: webserver
+    user: "${AIRFLOW_UID:-1000}:0"
     volumes: *airflow-vols
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/health"]
@@ -100,6 +101,7 @@ services:
         condition: service_completed_successfully
     environment: *airflow-env
     command: scheduler
+    user: "${AIRFLOW_UID:-1000}:0"
     volumes: *airflow-vols
 
   telegraf: # statsd listener -> Prometheus exposition

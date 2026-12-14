@@ -34,12 +34,10 @@ The Neon project is `agri_etl` on branch `production` (Postgres 18). The default
 
 - Python 3.10 or newer.
 - A Neon project and branch, or a local Postgres.
-- A virtualenv. For example:
+- A virtualenv. `make setup` creates `.venv` and installs the package plus dev dependencies:
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -e ".[dev]"
+make setup
 ```
 
 ### Local CLI with Neon
@@ -50,7 +48,7 @@ From the repository root, with `DATABASE_URL_UNPOOLED` or `DATABASE_URL` in `.en
 make run
 ```
 
-`make run` runs the six phases in order: extract pages, extract stories, extract APIs, normalize, run DQ gates, and load. With the Neon DSN present, the loader writes to Neon. The current `.env` contains the Neon variables that `neon deploy` pulled.
+`make run` runs the six phases in order: extract pages, extract stories, extract APIs, normalize, run DQ gates, and load. With the Neon DSN present, the loader writes to Neon. The current `.env` contains the Neon variables that `neon deploy` pulled. `make run` prefers `.venv/bin/python` when it exists; if dependencies are missing it prints a hint to run `make setup` instead of failing with an import error.
 
 If `.env` is missing, copy the template and fill in the DSN or the local warehouse settings:
 
@@ -175,7 +173,7 @@ The project reads environment variables and loads `.env` with `python-dotenv`. E
 | `SLACK_WEBHOOK_URL` | Failure alert webhook | Empty disables alerts |
 | `METRICS_STATSD_HOST` | Statsd listener host | `telegraf` in Compose. Empty disables metrics. |
 | `METRICS_STATSD_PORT` | Statsd port | `8125` |
-| `AIRFLOW_UID` | Compatibility value in the Compose environment. The Airflow image runs as UID 50000; the init runs as root and chowns the writable data directories to 50000. | `1000` (not used for the container user) |
+| `AIRFLOW_UID` | UID the Airflow containers run as; the init runs as root and chowns `raw/`, `clean/`, and `logs/` to it. The host user should match this UID so the CLI and Airflow share the directories. | `1000` |
 | `POSTGRES_USER` | Airflow metadata database user | `.env.example` dev default |
 | `POSTGRES_PASSWORD` | Airflow metadata database password | `.env.example` dev default |
 | `POSTGRES_DB` | Airflow metadata database name | `.env.example` dev default |
@@ -350,9 +348,9 @@ Use `make dq` to check the current `clean/` files without loading. Use `make loa
 
 Start the stack with `make docker-up`. A fresh metadata database creates the DAG paused. Run `docker compose exec airflow-scheduler airflow dags unpause agri_atlas`, or toggle it in the UI, before triggering. Open the Airflow UI at http://localhost:8080. Trigger the `agri_atlas` DAG or wait for the 06:00 UTC schedule. The DAG uses `max_active_runs=1` so overlapping loads do not run.
 
-The Airflow image runs as UID 50000. The init runs as root and chowns the writable data directories (`raw`, `clean`, `logs`) to 50000; `dq.yml` stays read-only. The webserver and scheduler run as 50000, so they can write the mounted directories. The host user can read the logs; stop the stack or restore ownership before the CLI writes those directories.
+The Airflow containers run as `${AIRFLOW_UID}:0` (default 1000 in `.env`), and the init runs as root and chowns the writable data directories (`raw`, `clean`, `logs`) to that UID; `dq.yml` stays read-only. The webserver, scheduler, and host CLI can therefore write the same mounts, so a fresh `make docker-up` needs no manual ownership change. If an older stack created the directories as UID 50000, run `make docker-down && make docker-up`, or run `make perms` to fix ownership without stopping the stack.
 
-Verified on 2026-12-13: a manual run `manual__2026-12-13T21:07:51+00:00` completed with all six tasks success. The manifest records 1,489 rows across 9 partitions, no page failures, and no run failures. The warehouse load took 24.6 seconds.
+Verified on 2026-12-13: a manual run `manual__2026-12-13T21:07:51+00:00` completed with all six tasks success. The manifest records 1,489 rows across 9 partitions, no page failures, and no run failures. The warehouse load took 24.6 seconds. Re-verified on 2026-12-14 after the UID/ownership fix: `make run` exits 0 with 1,489 rows and 9 DQ passes, the DAG run `manual__2026-12-14T11:03:30+00:00` succeeds, and 28 tests pass.
 
 ### Troubleshooting
 
@@ -367,7 +365,8 @@ Verified on 2026-12-13: a manual run `manual__2026-12-13T21:07:51+00:00` complet
 | Airflow DAG not visible | DAG not in the image or DAG folder, or the scheduler has not parsed it | Check the image and `$AIRFLOW_HOME/dags`. Run `airflow dags list` in the scheduler or Airflow UI. |
 | `npm run build` fails | This repository has no Node or Next build | Use the Python checks: `make test`, `make lint`, and `compileall`. The `package.json` exists for Neon tooling only. |
 | `make docker-up` fails | Docker daemon not running | Start Docker, then run the target again. |
-| Python import error | Virtualenv not active or package not installed | Activate `.venv` and run `python3 -m pip install -e ".[dev]"`. |
+| `ModuleNotFoundError` or missing dependencies | Virtualenv missing or not installed | Run `make setup`, then `make run`. `make run` uses `.venv/bin/python` when present. |
+| Permission denied writing `raw/`, `clean/`, or `logs/` | An older Airflow stack created them as UID 50000 | Run `make perms`, or `make docker-down && make docker-up` to recreate the stack with the current UID. |
 
 ## Extending
 
