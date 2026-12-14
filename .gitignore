@@ -26,3 +26,7 @@ dist/
 .DS_Store
 .neon
 node_modules/
+
+# local-only legacy reference copies
+legacy_scraper_monolith.py.bak
+legacy_validate.py.bak

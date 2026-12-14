@@ -291,7 +291,7 @@ Make targets use the active VIRTUAL_ENV, then `.venv/bin/python` when it exists,
 
 The CLI exits 0 only when there are no failures. It writes the manifest even on failure. A phase exception is recorded, alerted to Slack when configured, and returned as a nonzero exit.
 
-`validate.py` is a shim over the full pipeline. `legacy_validate.py.bak` contains the older five-check live-site spot-check. The current pipeline uses the DQ gates, not the old spot-check.
+`validate.py` is a shim over the full pipeline. The original five-check live-site spot-check is kept as a local reference copy and is not tracked. The current pipeline uses the DQ gates, not the old spot-check.
 
 ## Manifest and event log
 
@@ -439,7 +439,7 @@ make lint
 python3 -m compileall -q agri_etl dags tests
 ```
 
-The GitHub Actions workflow runs ruff and pytest on push and pull requests. It does not run the live pipeline because that needs environment and secret values. Keep commits scoped and passing. Do not commit `.env`, `.venv/`, `raw/`, `clean/`, `logs/`, or `node_modules/`.
+The GitHub Actions workflow runs ruff and pytest on push and pull requests. It does not run the live pipeline because that needs environment and secret values. Keep commits scoped and passing. Do not commit `.env`, `.venv/`, `raw/`, `clean/`, `logs/`, the local legacy `.bak` files, or `node_modules/`.
 
 ## Issue tracker
 

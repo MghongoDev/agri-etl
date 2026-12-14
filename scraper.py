@@ -4,8 +4,8 @@
     python3 scraper.py           ==  python3 -m agri_etl run
     python3 validate.py          ==  live-site spot-check (legacy, deprecated)
 
-The original single-file implementation is preserved in
-legacy_scraper_monolith.py.bak for reference.
+The original single-file implementation is kept as a local
+reference copy and is not tracked.
 """
 import sys
 
